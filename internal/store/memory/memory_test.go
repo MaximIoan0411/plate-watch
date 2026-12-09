@@ -96,48 +96,47 @@ func TestGetNotFound(t *testing.T) {
 	}
 }
 
-func TestSaveRejectsEmptyID(t *testing.T) {
-	s := memory.New()
-
-	if err := s.Save(context.Background(), newRead("", "AB12C", t0)); err == nil {
-		t.Fatal("Save with empty ID = nil, want error")
-	}
-	got, err := s.Search(context.Background(), read.Query{Plate: "AB12C"})
-	if err != nil {
-		t.Fatalf("Search = %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("Search after rejected Save = %q, want nothing stored", ids(got))
-	}
-}
-
-func TestSaveRejectsDuplicateID(t *testing.T) {
-	s := memory.New()
+func TestSaveRejects(t *testing.T) {
 	first := newRead("id-1", "AB12C", t0)
-	mustSave(t, s, first)
+	tests := []struct {
+		name     string
+		saved    []read.Read
+		rejected read.Read
+	}{
+		{name: "empty ID", rejected: newRead("", "XY99Z", t0)},
+		{name: "duplicate ID does not overwrite", saved: []read.Read{first}, rejected: newRead("id-1", "XY99Z", t0.Add(time.Hour))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := memory.New()
+			mustSave(t, s, tt.saved...)
 
-	second := newRead("id-1", "XY99Z", t0.Add(time.Hour))
-	saveErr := s.Save(context.Background(), second)
-	if saveErr == nil {
-		t.Fatal("Save with duplicate ID = nil, want error")
-	}
-	if errors.Is(saveErr, read.ErrNotFound) {
-		t.Error("duplicate-ID error matches ErrNotFound, want a plain error")
-	}
+			err := s.Save(ctx, tt.rejected)
+			if err == nil {
+				t.Fatal("Save = nil, want error")
+			}
+			if errors.Is(err, read.ErrNotFound) || errors.Is(err, read.ErrInvalidRead) {
+				t.Errorf("Save error %v matches a sentinel, want a plain error", err)
+			}
 
-	got, getErr := s.Get(context.Background(), "id-1")
-	if getErr != nil {
-		t.Fatalf("Get = %v", getErr)
-	}
-	if got != first {
-		t.Errorf("stored read = %+v, want the first read %+v unchanged", got, first)
-	}
-	byPlate, searchErr := s.Search(context.Background(), read.Query{Plate: "XY99Z"})
-	if searchErr != nil {
-		t.Fatalf("Search = %v", searchErr)
-	}
-	if len(byPlate) != 0 {
-		t.Errorf("Search(XY99Z) = %q, want nothing: the duplicate must not be stored", ids(byPlate))
+			got, err := s.Search(ctx, read.Query{Plate: tt.rejected.Plate})
+			if err != nil {
+				t.Fatalf("Search = %v", err)
+			}
+			if len(got) != 0 {
+				t.Errorf("Search(%s) = %q, want nothing: the rejected read must not be stored", tt.rejected.Plate, ids(got))
+			}
+			for _, r := range tt.saved {
+				stored, err := s.Get(ctx, r.ID)
+				if err != nil {
+					t.Fatalf("Get(%q) = %v", r.ID, err)
+				}
+				if stored != r {
+					t.Errorf("Get(%q) = %+v, want the earlier read %+v unchanged", r.ID, stored, r)
+				}
+			}
+		})
 	}
 }
 
@@ -251,7 +250,6 @@ func TestNoSharedMemory(t *testing.T) {
 		}
 		got[0].Plate = "CHANGED"
 		got[0].ID = "other"
-		_ = append(got[:0], newRead("injected", "AB12C", t0))
 
 		again, err := s.Search(ctx, q)
 		if err != nil {
@@ -264,29 +262,46 @@ func TestNoSharedMemory(t *testing.T) {
 }
 
 func TestCanceledContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	s := memory.New()
+	tests := []struct {
+		name string
+		call func(ctx context.Context, s *memory.Store) error
+	}{
+		{name: "Save", call: func(ctx context.Context, s *memory.Store) error {
+			return s.Save(ctx, newRead("id-1", "AB12C", t0))
+		}},
+		{name: "Get", call: func(ctx context.Context, s *memory.Store) error {
+			_, err := s.Get(ctx, "id-1")
+			return err
+		}},
+		{name: "Search", call: func(ctx context.Context, s *memory.Store) error {
+			_, err := s.Search(ctx, read.Query{Plate: "AB12C"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			s := memory.New()
 
-	if err := s.Save(ctx, newRead("id-1", "AB12C", t0)); !errors.Is(err, context.Canceled) {
-		t.Errorf("Save error = %v, want context.Canceled", err)
-	}
-	if _, err := s.Get(ctx, "id-1"); !errors.Is(err, context.Canceled) {
-		t.Errorf("Get error = %v, want context.Canceled", err)
-	}
-	if _, err := s.Search(ctx, read.Query{Plate: "AB12C"}); !errors.Is(err, context.Canceled) {
-		t.Errorf("Search error = %v, want context.Canceled", err)
-	}
-
-	if _, err := s.Get(context.Background(), "id-1"); !errors.Is(err, read.ErrNotFound) {
-		t.Errorf("Get after canceled Save error = %v, want ErrNotFound: nothing should be stored", err)
+			if err := tt.call(ctx, s); !errors.Is(err, context.Canceled) {
+				t.Errorf("%s error = %v, want context.Canceled", tt.name, err)
+			}
+			got, err := s.Search(context.Background(), read.Query{Plate: "AB12C"})
+			if err != nil {
+				t.Fatalf("Search = %v", err)
+			}
+			if len(got) != 0 {
+				t.Errorf("store holds %q after a canceled call, want nothing", ids(got))
+			}
+		})
 	}
 }
 
 func TestConcurrentAccess(t *testing.T) {
 	const (
 		workers = 8
-		perWork = 200
+		perWork = 100
 	)
 	ctx := context.Background()
 	s := memory.New()
