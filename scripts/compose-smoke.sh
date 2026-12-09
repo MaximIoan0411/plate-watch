@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of docker-compose.yml: builds and starts app + db,
-# checks /healthz, POST /reads, GET /reads/{id}, GET /reads?plate=, recreates
+# checks /healthz, the non-root UID, POST /reads, GET /reads/{id},
+# GET /reads?plate= and that the logs hold no plate or password, recreates
 # both containers and checks the read is still there (named volume), then
 # removes everything, volume included.
 #
@@ -60,7 +61,7 @@ uid=$(docker top "$(compose ps -q app)" -o pid,uid | awk 'NR == 2 { print $2 }')
 [[ "$uid" =~ ^[0-9]+$ ]] && [ "$uid" -ne 0 ] || fail "app process UID is '${uid}', want non-zero"
 echo "ok   app process UID: ${uid}"
 
-echo "== migrations applied, store is PostgreSQL"
+echo "== app chose the PostgreSQL store (migrations run before this log line)"
 compose logs app | grep -q '"store":"postgres"' || fail "app did not log store=postgres"
 echo "ok   store=postgres"
 
@@ -77,17 +78,20 @@ curl -fsS "$base/reads/$id" | grep -q "\"id\":\"$id\"" || fail "GET /reads/$id"
 curl -fsS "$base/reads?plate=SM01K" | grep -q "\"id\":\"$id\"" || fail "search by plate"
 echo "ok   get and search"
 
-echo "== data survives recreating the containers (named volume)"
-compose down >/dev/null 2>&1
-compose up -d --quiet-pull >/dev/null 2>&1
-wait_healthy
-curl -fsS "$base/reads/$id" | grep -q "\"id\":\"$id\"" || fail "read lost after down and up"
-echo "ok   read still there after down and up"
-
 echo "== logs hold no plate or password"
-if compose logs app | grep -qE "SM01K|${password}"; then
+# Checked before recreating the containers, which discards these logs.
+logs=$(compose logs --no-color app)
+grep -q '"server listening"' <<<"$logs" || fail "could not read the app logs"
+if grep -qE "SM01K|sm-01 k|${password}" <<<"$logs"; then
 	fail "app logs contain the plate or the password"
 fi
 echo "ok   logs clean"
+
+echo "== data survives recreating the containers (named volume)"
+compose down >/dev/null 2>&1 || fail "compose down"
+compose up -d --quiet-pull >/dev/null 2>&1 || fail "compose up after down"
+wait_healthy
+curl -fsS "$base/reads/$id" | grep -q "\"id\":\"$id\"" || fail "read lost after down and up"
+echo "ok   read still there after down and up"
 
 echo "PASS"
