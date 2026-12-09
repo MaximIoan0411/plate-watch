@@ -37,18 +37,20 @@ func New(store read.Store, now func() time.Time, newID func() string) *Service {
 	return &Service{store: store, now: now, newID: newID}
 }
 
-// Record normalizes r (plate and UTC timestamp), validates it against the
-// current time, gives it a new server-generated ID (any ID in r is ignored),
-// saves it, and returns the saved read.
+// Record validates r against the current time, normalizes it (see
+// read.Read.Normalize), gives it a new server-generated ID (any ID in r is
+// ignored), saves it, and returns the saved read.
 //
 // If r is invalid it returns an error matching read.ErrInvalidRead whose
 // *read.ValidationError lists every problem; nothing is saved and no ID is
 // generated. A store failure is returned wrapped, matching the store's error.
 func (s *Service) Record(ctx context.Context, r read.Read) (read.Read, error) {
-	r = r.Normalize()
+	// Validate before normalizing: truncating the timestamp first would let a
+	// read a few nanoseconds past the future limit through.
 	if err := s.Validate(r); err != nil {
 		return read.Read{}, fmt.Errorf("service: record read: %w", err)
 	}
+	r = r.Normalize()
 
 	r.ID = s.newID()
 	if err := s.store.Save(ctx, r); err != nil {
@@ -65,7 +67,7 @@ func (s *Service) Record(ctx context.Context, r read.Read) (read.Read, error) {
 // It returns nil if r is valid, otherwise an error matching read.ErrInvalidRead
 // whose *read.ValidationError lists every problem.
 func (s *Service) Validate(r read.Read) error {
-	return r.Normalize().Validate(s.now())
+	return r.Validate(s.now())
 }
 
 // Get returns the read with the given ID. It returns an error matching

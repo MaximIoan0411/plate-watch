@@ -199,3 +199,30 @@ func TestReadNormalize(t *testing.T) {
 		t.Errorf("Normalize modified its receiver: Plate = %q", in.Plate)
 	}
 }
+
+func TestReadNormalizeTimestampPrecision(t *testing.T) {
+	plus2 := time.FixedZone("UTC+2", 2*60*60)
+	base := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		in   time.Time
+		want time.Time
+	}{
+		{name: "whole second unchanged", in: base, want: base},
+		{name: "exact microsecond unchanged", in: base.Add(123 * time.Microsecond), want: base.Add(123 * time.Microsecond)},
+		{name: "1ns dropped", in: base.Add(time.Nanosecond), want: base},
+		{name: "999ns dropped", in: base.Add(999 * time.Nanosecond), want: base},
+		{name: "1000ns kept", in: base.Add(1000 * time.Nanosecond), want: base.Add(time.Microsecond)},
+		{name: "1999ns truncated not rounded", in: base.Add(1999 * time.Nanosecond), want: base.Add(time.Microsecond)},
+		{name: "other zone", in: base.In(plus2).Add(1500 * time.Nanosecond), want: base.Add(time.Microsecond)},
+		{name: "before 1970", in: time.Date(1969, 12, 31, 23, 59, 59, 999_999_999, time.UTC), want: time.Date(1969, 12, 31, 23, 59, 59, 999_999_000, time.UTC)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := read.Read{Timestamp: tt.in}.Normalize().Timestamp
+			if !got.Equal(tt.want) || got.Location() != time.UTC {
+				t.Errorf("Normalize().Timestamp = %v, want %v in UTC", got, tt.want)
+			}
+		})
+	}
+}

@@ -18,6 +18,10 @@ const (
 	// MaxFutureSkew is how far a read's timestamp may be ahead of the current
 	// time, to tolerate camera clocks that run slightly fast.
 	MaxFutureSkew = 5 * time.Minute
+	// TimestampPrecision is the resolution of a stored read's timestamp. It is
+	// the finest one PostgreSQL's timestamptz keeps, so every store returns
+	// exactly the timestamp it was given.
+	TimestampPrecision = time.Microsecond
 )
 
 // Read is one license plate observation by a camera.
@@ -29,7 +33,8 @@ type Read struct {
 	ID string
 	// Plate is the plate number; in a stored read it is normalized (see NormalizePlate).
 	Plate string
-	// Timestamp is when the camera saw the plate; in a stored read it is in UTC.
+	// Timestamp is when the camera saw the plate; in a stored read it is in
+	// UTC and truncated to TimestampPrecision.
 	Timestamp time.Time
 	// CameraID identifies the camera that made the read.
 	CameraID string
@@ -42,10 +47,11 @@ type Read struct {
 }
 
 // Normalize returns a copy of r with the plate normalized (see NormalizePlate)
-// and the timestamp converted to UTC. The other fields are unchanged.
+// and the timestamp converted to UTC and truncated to TimestampPrecision. The
+// other fields are unchanged.
 func (r Read) Normalize() Read {
 	r.Plate = NormalizePlate(r.Plate)
-	r.Timestamp = r.Timestamp.UTC()
+	r.Timestamp = r.Timestamp.UTC().Truncate(TimestampPrecision)
 	return r
 }
 

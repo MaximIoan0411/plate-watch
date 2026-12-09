@@ -51,6 +51,43 @@ func TestRecord(t *testing.T) {
 	}
 }
 
+func TestRecordTruncatesTimestamp(t *testing.T) {
+	tests := []struct {
+		name    string
+		in      time.Time
+		want    time.Time
+		wantErr bool
+	}{
+		{name: "sub-microsecond part dropped", in: fixedNow.Add(-time.Hour + 1999*time.Nanosecond), want: fixedNow.Add(-time.Hour + time.Microsecond)},
+		{name: "exact microsecond unchanged", in: fixedNow.Add(-time.Hour + 7*time.Microsecond), want: fixedNow.Add(-time.Hour + 7*time.Microsecond)},
+		{name: "future limit plus 999ns rejected before truncation", in: fixedNow.Add(read.MaxFutureSkew + 999*time.Nanosecond), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, store, _ := newTestService(t)
+			r := validRead()
+			r.Timestamp = tt.in
+
+			got, err := svc.Record(context.Background(), r)
+			if tt.wantErr {
+				if !errors.Is(err, read.ErrInvalidRead) || store.saveCalls != 0 {
+					t.Fatalf("Record = %v with %d saves, want ErrInvalidRead and no save", err, store.saveCalls)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Record = %v", err)
+			}
+			if !got.Timestamp.Equal(tt.want) {
+				t.Errorf("returned Timestamp = %v, want %v", got.Timestamp, tt.want)
+			}
+			if stored := store.reads[got.ID].Timestamp; !stored.Equal(tt.want) {
+				t.Errorf("stored Timestamp = %v, want %v", stored, tt.want)
+			}
+		})
+	}
+}
+
 func TestRecordUsesInjectedClock(t *testing.T) {
 	tests := []struct {
 		name      string
