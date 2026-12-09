@@ -63,7 +63,7 @@ func (s *Service) Record(ctx context.Context, r read.Read) (read.Read, error) {
 func (s *Service) Get(ctx context.Context, id string) (read.Read, error) {
 	r, err := s.store.Get(ctx, id)
 	if err != nil {
-		return read.Read{}, fmt.Errorf("service: get read %s: %w", id, err)
+		return read.Read{}, fmt.Errorf("service: get read %q: %w", id, err)
 	}
 	return r, nil
 }

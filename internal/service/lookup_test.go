@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +31,7 @@ func TestGet(t *testing.T) {
 	}{
 		{name: "found", id: "id-1"},
 		{name: "unknown id", id: "id-404", wantErr: read.ErrNotFound},
+		{name: "unknown id with control characters", id: "x\n\x1b[31mfake log line", wantErr: read.ErrNotFound},
 		{name: "store failure", id: "id-1", storeErr: errBoom, wantErr: errBoom},
 	}
 	for _, tt := range tests {
@@ -46,8 +48,11 @@ func TestGet(t *testing.T) {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("errors.Is(err, %v) = false for %v", tt.wantErr, err)
 				}
-				if !strings.HasPrefix(err.Error(), "service: get read "+tt.id+": ") {
-					t.Errorf("error = %q, want the service prefix and the ID", err.Error())
+				if want := fmt.Sprintf("service: get read %q: ", tt.id); !strings.HasPrefix(err.Error(), want) {
+					t.Errorf("error = %q, want prefix %q", err.Error(), want)
+				}
+				if strings.ContainsAny(err.Error(), "\n\x1b") {
+					t.Errorf("error %q contains raw control characters from the client's ID", err.Error())
 				}
 				if got != (read.Read{}) {
 					t.Errorf("Get returned %+v, want zero Read", got)
