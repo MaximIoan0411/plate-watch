@@ -140,11 +140,13 @@ func (s *Store) Search(ctx context.Context, q read.Query) ([]read.Read, error) {
 	// can move a read across the bound.
 	if !q.From.IsZero() {
 		args = append(args, ceilPrecision(q.From))
-		sb.WriteString(` AND ts >= $` + strconv.Itoa(len(args)))
+		sb.WriteString(` AND ts >= $`)
+		sb.WriteString(strconv.Itoa(len(args)))
 	}
 	if !q.To.IsZero() {
 		args = append(args, ceilPrecision(q.To))
-		sb.WriteString(` AND ts < $` + strconv.Itoa(len(args)))
+		sb.WriteString(` AND ts < $`)
+		sb.WriteString(strconv.Itoa(len(args)))
 	}
 	// COLLATE "C" compares IDs byte by byte, like the memory store, whatever
 	// the database's default collation.
