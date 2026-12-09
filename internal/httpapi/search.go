@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
@@ -10,6 +11,11 @@ import (
 
 	"github.com/MaximIoan0411/plate-watch/internal/read"
 )
+
+// maxSearchParams caps the distinct query parameter names of GET /reads. Only
+// three are valid; the rest of the headroom lets a client see several mistakes
+// at once.
+const maxSearchParams = 10
 
 // isSearchParam reports whether name is one of the query parameters GET /reads accepts.
 func isSearchParam(name string) bool {
@@ -22,6 +28,13 @@ func (h *readHandlers) search(w http.ResponseWriter, r *http.Request) {
 	values, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid query", []string{"query: must be valid URL encoding"})
+		return
+	}
+	// Every unknown parameter becomes one entry in details, so without a cap
+	// a long query string would make the 400 response many times larger.
+	if len(values) > maxSearchParams {
+		writeError(w, http.StatusBadRequest, "invalid query",
+			[]string{fmt.Sprintf("query: must have at most %d parameters", maxSearchParams)})
 		return
 	}
 

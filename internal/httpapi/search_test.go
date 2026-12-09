@@ -147,6 +147,12 @@ func TestSearchReadsInvalid(t *testing.T) {
 		{name: "typo of a bound", query: "plate=AB12C&form=2026-12-09T08:00:00Z", want: []string{"form: unknown parameter"}},
 		{name: "bad percent-escape in a bound", query: "plate=AB12C&from=%zz", want: []string{"query: must be valid URL encoding"}},
 		{name: "semicolon separator", query: "plate=AB12C&to=2026-12-09T08:00:00Z;x", want: []string{"query: must be valid URL encoding"}},
+		{name: "10 parameters, the most allowed", query: "plate=AB12C&a=1&b=1&c=1&d=1&e=1&f=1&g=1&h=1&i=1", want: []string{
+			"a: unknown parameter", "b: unknown parameter", "c: unknown parameter", "d: unknown parameter", "e: unknown parameter",
+			"f: unknown parameter", "g: unknown parameter", "h: unknown parameter", "i: unknown parameter",
+		}},
+		{name: "11 parameters", query: "plate=AB12C&a=1&b=1&c=1&d=1&e=1&f=1&g=1&h=1&i=1&j=1", want: []string{"query: must have at most 10 parameters"}},
+		{name: "repeated names count once", query: "plate=AB12C&a=1&a=2&a=3&a=4&a=5&a=6&a=7&a=8&a=9&a=10&a=11", want: []string{"a: unknown parameter"}},
 		{name: "bad percent-escape in a name", query: "plate=AB12C&%zz=1", want: []string{"query: must be valid URL encoding"}},
 	}
 	for _, tt := range tests {
