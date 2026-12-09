@@ -1,0 +1,11 @@
+# Build output
+/platewatch
+/bin/
+
+# Test and coverage output
+*.out
+coverage.*
+
+# Local secrets and settings
+.env
+.claude/settings.local.json
