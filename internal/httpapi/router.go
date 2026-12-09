@@ -99,6 +99,7 @@ func jsonMuxErrors(mux *http.ServeMux) http.Handler {
 			w.Header().Set("Allow", rec.header.Get("Allow"))
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
 		default:
+			// The recorder dropped the body, so mux answers again for real.
 			mux.ServeHTTP(w, r)
 		}
 	})

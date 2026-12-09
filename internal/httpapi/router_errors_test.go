@@ -100,6 +100,7 @@ func TestCleanPathRedirectsPassThrough(t *testing.T) {
 		{name: "wrong method on a known path", method: http.MethodDelete, path: "//reads/x", wantLocation: "/reads/x"},
 		{name: "wrong method with dot segments", method: http.MethodPut, path: "/x/../healthz", wantLocation: "/healthz"},
 		{name: "unknown path", method: http.MethodGet, path: "//nope", wantLocation: "/nope"},
+		{name: "query string kept", method: http.MethodGet, path: "//reads?plate=AB12C", wantLocation: "/reads?plate=AB12C"},
 	}
 	srv, _ := newServer(t, newRealService())
 	// A copy, so the shared client keeps following redirects for other tests.
@@ -125,6 +126,35 @@ func TestCleanPathRedirectsPassThrough(t *testing.T) {
 			}
 			if resp.StatusCode != http.StatusTemporaryRedirect || resp.Header.Get("Location") != tt.wantLocation {
 				t.Errorf("%s %s = %d Location %q, want 307 to %q", tt.method, tt.path, resp.StatusCode, resp.Header.Get("Location"), tt.wantLocation)
+			}
+		})
+	}
+}
+
+func TestCleanPathRedirectsLeadToJSONErrors(t *testing.T) {
+	tests := []struct {
+		name      string
+		method    string
+		path      string
+		want      int
+		wantError string
+		wantAllow string
+	}{
+		{name: "wrong method on a known path", method: http.MethodDelete, path: "//reads/x", want: http.StatusMethodNotAllowed, wantError: "method not allowed", wantAllow: "GET, HEAD"},
+		{name: "unknown path", method: http.MethodGet, path: "//nope", want: http.StatusNotFound, wantError: "not found"},
+	}
+	srv, _ := newServer(t, newRealService())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// do uses the default client, which follows the 307 with the same method.
+			resp, body := do(t, srv, tt.method, tt.path, "")
+
+			e := decodeError(t, resp, body, tt.want)
+			if e.Error != tt.wantError {
+				t.Errorf("error = %q, want %q", e.Error, tt.wantError)
+			}
+			if got := resp.Header.Get("Allow"); got != tt.wantAllow {
+				t.Errorf("Allow = %q, want %q", got, tt.wantAllow)
 			}
 		})
 	}
