@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MaximIoan0411/plate-watch/internal/read"
@@ -55,7 +57,7 @@ func (h *readHandlers) search(w http.ResponseWriter, r *http.Request) {
 	found, err := h.reads.Search(r.Context(), q)
 	if err != nil {
 		var ve *read.ValidationError
-		if errors.As(err, &ve) {
+		if errors.Is(err, read.ErrInvalidQuery) && errors.As(err, &ve) {
 			writeError(w, http.StatusBadRequest, "invalid query", ve.Problems)
 			return
 		}
@@ -82,7 +84,7 @@ func parseSearchQuery(values url.Values) (read.Query, []string) {
 	// Sorted so the problems come out in the same order on every request.
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		if !isSearchParam(name) {
-			problems = append(problems, name+": unknown parameter")
+			problems = append(problems, problemName(name)+": unknown parameter")
 		}
 	}
 
@@ -114,4 +116,14 @@ func parseSearchQuery(values url.Values) (read.Query, []string) {
 	q.From = bound("from")
 	q.To = bound("to")
 	return q, problems
+}
+
+// problemName returns a client-supplied parameter name for use in a
+// "<field>: <problem>" entry. A name containing ':' is quoted, so the entry
+// cannot be mistaken for a problem of another field (e.g. "plate:x").
+func problemName(name string) string {
+	if strings.Contains(name, ":") {
+		return strconv.Quote(name)
+	}
+	return name
 }

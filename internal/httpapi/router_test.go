@@ -23,7 +23,7 @@ var testNow = time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 
 // plateSpellings are every way the test plate appears in requests; none may
 // ever show up in a log line.
-var plateSpellings = []string{"AB12C", " ab-12 c ", "ab-12", "ab12c"}
+var plateSpellings = []string{"AB12C", " ab-12 c ", "ab-12", "ab12c", "ab 12", "AB 12", "AB12D", "ZZ99"}
 
 // syncBuffer is a bytes.Buffer safe for the concurrent writes of a server.
 type syncBuffer struct {
