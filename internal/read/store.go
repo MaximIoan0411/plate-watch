@@ -25,7 +25,8 @@ type Store interface {
 
 	// Search returns the reads whose plate equals q.Plate exactly and whose
 	// timestamp falls in q's range (see Query.Contains), sorted by timestamp,
-	// oldest first. q must be normalized and valid. When nothing matches it
-	// returns an empty, non-nil slice and a nil error.
+	// oldest first, then by ID compared byte by byte. q must be normalized
+	// and valid. When nothing matches it returns an empty, non-nil slice and
+	// a nil error.
 	Search(ctx context.Context, q Query) ([]Read, error)
 }

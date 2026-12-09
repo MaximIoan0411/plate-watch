@@ -189,8 +189,10 @@ func TestSearchSortsTies(t *testing.T) {
 		newRead("b", "AB12C", t0),
 		newRead("c", "AB12C", t0.Add(-time.Minute)),
 		newRead("a", "AB12C", t0),
+		// Byte order puts uppercase first; a case-insensitive sort would not.
+		newRead("B", "AB12C", t0),
 	)
-	want := []string{"c", "a", "b"}
+	want := []string{"c", "B", "a", "b"}
 	for i := range 20 {
 		got, err := s.Search(context.Background(), read.Query{Plate: "AB12C"})
 		if err != nil {
