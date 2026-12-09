@@ -85,3 +85,7 @@ jobs:
       - name: Run integration tests
         # Docker is preinstalled on ubuntu-latest runners.
         run: make test-integration
+        env:
+          # Go cannot see the database as a test input, so a cached result
+          # would pass without starting PostgreSQL.
+          GOFLAGS: -count=1
