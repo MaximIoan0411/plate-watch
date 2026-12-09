@@ -5,7 +5,8 @@ import (
 	"strings"
 )
 
-// Sentinel errors returned by this package and by Store implementations.
+// Sentinel errors. Read.Validate and Query.Validate return the first two
+// (inside a *ValidationError); Store implementations return ErrNotFound.
 // Callers compare with errors.Is; they may be wrapped with %w.
 var (
 	// ErrInvalidRead means a Read failed validation. The concrete error is a
@@ -32,7 +33,8 @@ type ValidationError struct {
 	Problems []string
 }
 
-// Error returns the sentinel message followed by the problems, separated by "; ".
+// Error returns the sentinel message followed by the problems, separated by
+// "; ". If Err is nil the message is "validation failed".
 func (e *ValidationError) Error() string {
 	msg := "validation failed"
 	if e.Err != nil {
