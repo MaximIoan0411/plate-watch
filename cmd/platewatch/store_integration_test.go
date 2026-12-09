@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/url"
@@ -52,6 +53,8 @@ func runTests(m *testing.M) int {
 		return 1
 	}
 	// Migrate up front so every test can truncate the table before openStore.
+	// That openStore migrates by itself is proven by the postgres package's
+	// tests of Open.
 	if err := migrate(ctx); err != nil {
 		log.Print(err)
 		return 1
@@ -62,10 +65,13 @@ func runTests(m *testing.M) int {
 func migrate(ctx context.Context) error {
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
-		return err
+		return fmt.Errorf("migrate: open db: %w", err)
 	}
 	defer func() { _ = db.Close() }() // best effort; nothing is pending on it
-	return postgres.Migrate(ctx, db)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	return nil
 }
 
 func TestOpenStoreWithDatabaseURLUsesPostgres(t *testing.T) {

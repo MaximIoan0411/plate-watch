@@ -69,7 +69,7 @@ func (s *Store) Get(ctx context.Context, id string) (read.Read, error) {
 
 // Search returns the reads whose plate equals q.Plate exactly and whose
 // timestamp falls in q's range (see read.Query.Contains), sorted by timestamp
-// and then by ID. It returns an empty, non-nil slice when nothing matches, and
+// and then by ID compared byte by byte. It returns an empty, non-nil slice when nothing matches, and
 // ctx.Err() if ctx is already done.
 //
 // It scans every stored read, which is fine for the in-memory store.
