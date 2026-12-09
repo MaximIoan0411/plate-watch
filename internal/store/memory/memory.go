@@ -14,6 +14,7 @@ import (
 	"github.com/MaximIoan0411/plate-watch/internal/read"
 )
 
+// Fails the build, rather than a caller at run time, if Store drifts from the port.
 var _ read.Store = (*Store)(nil)
 
 // Store keeps reads in memory. Create one with New; the zero value is not usable.
