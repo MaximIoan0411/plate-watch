@@ -63,5 +63,5 @@ make test | make test-integration (Docker) | make lint | make fmt | make vuln | 
 - Report which commands you ran and their results.
 
 ## Workflow
-/feature <issue> -> I review the diff -> /pr -> CI -> I squash-merge -> /log-decision.
+/feature <issue> -> I review the diff -> /pr -> CI -> I squash-merge
 If a check fails, use the ci-debugger subagent.
