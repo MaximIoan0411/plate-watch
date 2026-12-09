@@ -146,13 +146,15 @@ Requires Go (version in `go.mod`); Docker for integration tests.
 
 ## CI
 
-- **Every push and pull request** (`.github/workflows/ci.yml`): Unit tests,
-  Lint, Vulnerability check and Integration tests.
-- **Weekly**: a scheduled govulncheck run catches vulnerabilities published
-  between pushes (tracked in #25).
+- **Every pull request and every push to `main`** (`.github/workflows/ci.yml`):
+  Unit tests, Lint, Vulnerability check and Integration tests.
+- **Weekly** (`.github/workflows/vuln-weekly.yml`): govulncheck runs every
+  Monday at 06:00 UTC to catch vulnerabilities published between pushes. It
+  can also be started by hand from the Actions tab.
 - **Rules on `main`**: changes land only through pull requests (squash-merged
-  by convention, so the PR title becomes the commit); Unit tests, Lint and
-  Vulnerability check must pass; force pushes and deleting `main` are blocked.
+  by convention, so the PR title becomes the commit); Unit tests, Lint,
+  Vulnerability check and Integration tests must pass; force pushes and
+  deleting `main` are blocked.
 
 ## Design decisions
 
