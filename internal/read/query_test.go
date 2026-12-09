@@ -32,6 +32,8 @@ func TestQueryValidate(t *testing.T) {
 		{name: "plate missing", query: read.Query{From: from, To: to}, want: []string{"plate: is required"}},
 		{name: "plate only separators", query: read.Query{Plate: " - "}, want: []string{"plate: is required"}},
 		{name: "plate length 1", query: read.Query{Plate: "A"}, want: []string{"plate: must be 2-10 characters"}},
+		{name: "plate length 2", query: read.Query{Plate: "A1"}},
+		{name: "plate length 10", query: read.Query{Plate: "ABCDE12345"}},
 		{name: "plate length 11", query: read.Query{Plate: "ABCDE123456"}, want: []string{"plate: must be 2-10 characters"}},
 		{name: "plate invalid character", query: read.Query{Plate: "AB_12"}, want: []string{"plate: must contain only A-Z and 0-9"}},
 		{name: "all problems at once", query: read.Query{Plate: "_", From: to, To: from}, want: []string{
