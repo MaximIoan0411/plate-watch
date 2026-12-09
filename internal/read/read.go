@@ -63,7 +63,7 @@ func (r Read) Validate(now time.Time) error {
 	case r.Timestamp.IsZero():
 		problems = append(problems, "timestamp: is required")
 	case r.Timestamp.After(now.Add(MaxFutureSkew)):
-		problems = append(problems, fmt.Sprintf("timestamp: must be at most %s in the future", MaxFutureSkew))
+		problems = append(problems, fmt.Sprintf("timestamp: must be at most %d minutes in the future", int(MaxFutureSkew/time.Minute)))
 	}
 
 	switch {

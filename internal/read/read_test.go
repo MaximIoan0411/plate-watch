@@ -45,7 +45,7 @@ func TestReadValidate(t *testing.T) {
 	const (
 		plateLength  = "plate: must be 2-10 characters"
 		plateChars   = "plate: must contain only A-Z and 0-9"
-		tooLate      = "timestamp: must be at most 5m0s in the future"
+		tooLate      = "timestamp: must be at most 5 minutes in the future"
 		cameraTooBig = "camera_id: must be at most 64 characters"
 		latRange     = "lat: must be between -90 and 90"
 		lonRange     = "lon: must be between -180 and 180"
@@ -135,7 +135,7 @@ func TestReadValidateReportsAllProblems(t *testing.T) {
 	want := []string{
 		"plate: must be 2-10 characters",
 		"plate: must contain only A-Z and 0-9",
-		"timestamp: must be at most 5m0s in the future",
+		"timestamp: must be at most 5 minutes in the future",
 		"camera_id: must not be blank",
 		"lat: must be between -90 and 90",
 		"lon: must be between -180 and 180",
