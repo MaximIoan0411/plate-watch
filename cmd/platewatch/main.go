@@ -1,7 +1,9 @@
 // Command platewatch runs the Plate Watch HTTP API server.
 //
 // It reads its configuration from environment variables (see .env.example),
-// logs JSON to stderr and shuts down gracefully on SIGINT or SIGTERM.
+// keeps reads in PostgreSQL when DATABASE_URL is set (applying migrations at
+// startup) and in memory otherwise, logs JSON to stderr and shuts down
+// gracefully on SIGINT or SIGTERM.
 package main
 
 import (
@@ -17,7 +19,6 @@ import (
 	"github.com/MaximIoan0411/plate-watch/internal/config"
 	"github.com/MaximIoan0411/plate-watch/internal/httpapi"
 	"github.com/MaximIoan0411/plate-watch/internal/service"
-	"github.com/MaximIoan0411/plate-watch/internal/store/memory"
 )
 
 const (
@@ -48,7 +49,19 @@ func run(logger *slog.Logger, cfg config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	svc := service.New(memory.New(), time.Now, service.NewID)
+	store, closeStore, err := openStore(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	// Deferred so the pool closes only after Shutdown has let in-flight
+	// requests finish with it.
+	defer func() {
+		if err := closeStore(); err != nil {
+			logger.Error("close store", "error", err)
+		}
+	}()
+
+	svc := service.New(store, time.Now, service.NewID)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
