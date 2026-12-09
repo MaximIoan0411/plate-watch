@@ -145,6 +145,9 @@ func TestSearchReadsInvalid(t *testing.T) {
 		{name: "repeated from", query: "plate=AB12C&from=2026-12-09T08:00:00Z&from=2026-12-09T09:00:00Z", want: []string{"from: must be given once"}},
 		{name: "unknown parameter", query: "plate=AB12C&camera=cam-1", want: []string{"camera: unknown parameter"}},
 		{name: "typo of a bound", query: "plate=AB12C&form=2026-12-09T08:00:00Z", want: []string{"form: unknown parameter"}},
+		{name: "bad percent-escape in a bound", query: "plate=AB12C&from=%zz", want: []string{"query: must be valid URL encoding"}},
+		{name: "semicolon separator", query: "plate=AB12C&to=2026-12-09T08:00:00Z;x", want: []string{"query: must be valid URL encoding"}},
+		{name: "bad percent-escape in a name", query: "plate=AB12C&%zz=1", want: []string{"query: must be valid URL encoding"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

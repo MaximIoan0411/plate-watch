@@ -17,7 +17,15 @@ func isSearchParam(name string) bool {
 }
 
 func (h *readHandlers) search(w http.ResponseWriter, r *http.Request) {
-	q, problems := parseSearchQuery(r.URL.Query())
+	// Not r.URL.Query(): it silently drops pairs it cannot parse, so a
+	// malformed bound such as from=%zz would quietly widen the search.
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid query", []string{"query: must be valid URL encoding"})
+		return
+	}
+
+	q, problems := parseSearchQuery(values)
 	if len(problems) > 0 {
 		// The parameters that did parse still get the domain's checks, so one
 		// 400 lists every problem.
