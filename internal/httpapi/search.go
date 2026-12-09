@@ -120,7 +120,9 @@ func parseSearchQuery(values url.Values) (read.Query, []string) {
 
 // problemName returns a client-supplied parameter name for use in a
 // "<field>: <problem>" entry. A name containing ':' is quoted, so the entry
-// cannot be mistaken for a problem of another field (e.g. "plate:x").
+// cannot be mistaken for a problem of another field (e.g. "plate:x"):
+// mergeProblems takes a problem's field to be the text before its first ':',
+// which for a quoted name starts with '"' and so matches no real field.
 func problemName(name string) string {
 	if strings.Contains(name, ":") {
 		return strconv.Quote(name)

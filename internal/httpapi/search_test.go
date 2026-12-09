@@ -190,3 +190,18 @@ func TestSearchReadsUnexpectedError(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchReadsOtherValidationErrorIsInternal(t *testing.T) {
+	wrongKind := &read.ValidationError{Err: read.ErrInvalidRead, Problems: []string{"plate: is required"}}
+	srv, logs := newServer(t, &failingService{err: wrongKind})
+
+	resp, body := do(t, srv, http.MethodGet, "/reads?plate=AB12C", "")
+
+	e := decodeError(t, resp, body, http.StatusInternalServerError)
+	if e.Error != "internal server error" || len(e.Details) != 0 {
+		t.Errorf("body = %+v, want a generic 500: only ErrInvalidQuery is the client's fault", e)
+	}
+	if !strings.Contains(logs.String(), `"op":"search reads"`) {
+		t.Errorf("logs do not record the failed search:\n%s", logs.String())
+	}
+}
