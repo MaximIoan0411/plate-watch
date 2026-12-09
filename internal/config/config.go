@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // DefaultAddr is the listen address used when ADDR is unset or empty.
@@ -72,15 +73,16 @@ func validateAddr(addr string) error {
 	return nil
 }
 
-// validateDatabaseURL returns errors with fixed messages: the URL may hold a
-// password, and url.Parse's own error would quote it.
+// validateDatabaseURL accepts what pgx parses as a URL: the scheme prefix is
+// matched case-sensitively, as pgx does; anything else pgx would read as a
+// key=value string. Errors have fixed messages because the URL may hold a
+// password and url.Parse's own error would quote it.
 func validateDatabaseURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return errors.New("must be a valid URL")
+	if !strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://") {
+		return errors.New("must start with postgres:// or postgresql://")
 	}
-	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
-		return errors.New("scheme must be postgres or postgresql")
+	if _, err := url.Parse(raw); err != nil {
+		return errors.New("must be a valid URL")
 	}
 	return nil
 }

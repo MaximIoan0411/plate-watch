@@ -56,7 +56,7 @@ func TestLoadDatabaseURL(t *testing.T) {
 		{name: "postgres scheme", url: "postgres://app:" + secret + "@db:5432/platewatch?sslmode=disable"},
 		{name: "postgresql scheme", url: "postgresql://app:" + secret + "@localhost/platewatch"},
 		{name: "no password", url: "postgres://app@localhost/platewatch"},
-		{name: "uppercase scheme", url: "POSTGRES://app:" + secret + "@localhost/platewatch"},
+		{name: "uppercase scheme", url: "POSTGRES://app:" + secret + "@localhost/platewatch", wantErr: true},
 		{name: "other scheme", url: "mysql://app:" + secret + "@localhost/platewatch", wantErr: true},
 		{name: "no scheme", url: "app:" + secret + "@localhost/platewatch", wantErr: true},
 		{name: "key=value form", url: "host=localhost password=" + secret, wantErr: true},
