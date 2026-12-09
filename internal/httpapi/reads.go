@@ -172,7 +172,8 @@ func (req createReadRequest) toRead() (read.Read, []string) {
 // mergeProblems combines request-level problems with the domain's problems.
 // For a field the request already reported (missing or unparsable), the
 // domain's problem about its zero value is dropped. The result follows
-// the order of the request's JSON fields, keeping each field's problems in
+// fieldRank (the read's JSON fields, then the search parameters, then
+// anything else such as unknown names), keeping each field's problems in
 // their original order.
 func mergeProblems(request, domain []string) []string {
 	reported := make(map[string]bool, len(request))
@@ -205,8 +206,12 @@ func fieldRank(field string) int {
 		return 4
 	case "confidence":
 		return 5
-	default:
+	case "from":
 		return 6
+	case "to":
+		return 7
+	default:
+		return 8
 	}
 }
 

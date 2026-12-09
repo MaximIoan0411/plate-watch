@@ -24,6 +24,10 @@ type ReadService interface {
 	// Get returns the read with the given ID, or an error matching
 	// read.ErrNotFound.
 	Get(ctx context.Context, id string) (read.Read, error)
+	// Search returns the reads of q.Plate in [q.From, q.To), sorted by
+	// timestamp, and a non-nil empty slice when none match. An invalid query
+	// yields an error matching read.ErrInvalidQuery.
+	Search(ctx context.Context, q read.Query) ([]read.Read, error)
 }
 
 // NewRouter returns the HTTP handler for the whole API. It serves:
@@ -31,6 +35,8 @@ type ReadService interface {
 //	GET  /healthz     200 {"status":"ok"}
 //	POST /reads       201 with the stored read and a Location header; 400, 413, 500
 //	GET  /reads/{id}  200 with the read; 404, 500
+//	GET  /reads?plate=P[&from=T][&to=T]
+//	                  200 with the plate's reads in [from, to), oldest first; 400, 500
 //
 // Error responses use the shared JSON format. Requests to unknown paths get
 // 404 and wrong methods on known paths get 405 from http.ServeMux, in its own
@@ -52,6 +58,7 @@ func NewRouter(reads ReadService, logger *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("POST /reads", h.create)
 	mux.HandleFunc("GET /reads/{id}", h.get)
+	mux.HandleFunc("GET /reads", h.search)
 	return mux
 }
 
