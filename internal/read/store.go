@@ -11,11 +11,12 @@ import "context"
 // stop work and return ctx.Err() when ctx is cancelled. Errors other than the
 // documented sentinels are infrastructure failures.
 type Store interface {
-	// Save stores r under r.ID. r must be normalized and valid, and r.ID must
-	// be set and not used by another stored read. Callers guarantee unique IDs
-	// (the service generates them); saving an ID that is already stored is a
-	// programming error, and whether the implementation overwrites the read or
-	// returns an error is not specified.
+	// Save stores r under r.ID. r must be normalized and valid.
+	//
+	// If r.ID is empty, or a read with the same ID is already stored, Save
+	// returns a non-nil error and stores nothing; it never overwrites. Such an
+	// error means a bug in the caller (the service generates unique IDs), so it
+	// is not a sentinel and callers need not tell it apart from other failures.
 	Save(ctx context.Context, r Read) error
 
 	// Get returns the read with the given ID. It returns an error matching
