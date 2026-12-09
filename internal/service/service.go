@@ -46,7 +46,7 @@ func New(store read.Store, now func() time.Time, newID func() string) *Service {
 // generated. A store failure is returned wrapped, matching the store's error.
 func (s *Service) Record(ctx context.Context, r read.Read) (read.Read, error) {
 	r = r.Normalize()
-	if err := r.Validate(s.now()); err != nil {
+	if err := s.Validate(r); err != nil {
 		return read.Read{}, fmt.Errorf("service: record read: %w", err)
 	}
 
@@ -55,6 +55,17 @@ func (s *Service) Record(ctx context.Context, r read.Read) (read.Read, error) {
 		return read.Read{}, fmt.Errorf("service: record read %s: %w", r.ID, err)
 	}
 	return r, nil
+}
+
+// Validate checks r with the same rules and clock as Record, without saving
+// anything or generating an ID; r need not be normalized first. Callers use it
+// to report every problem of an input they cannot pass to Record as is, such
+// as a request with missing fields.
+//
+// It returns nil if r is valid, otherwise an error matching read.ErrInvalidRead
+// whose *read.ValidationError lists every problem.
+func (s *Service) Validate(r read.Read) error {
+	return r.Normalize().Validate(s.now())
 }
 
 // Get returns the read with the given ID. It returns an error matching
