@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/MaximIoan0411/plate-watch/internal/read"
@@ -46,6 +47,10 @@ func runTests(m *testing.M) int {
 		tcpostgres.WithDatabase("platewatch"),
 		tcpostgres.WithUsername("platewatch"),
 		tcpostgres.WithPassword(password),
+		// A linguistic default collation, as on most production servers, so
+		// the tests prove ordering does not depend on it (musl's default
+		// already sorts byte by byte).
+		testcontainers.WithEnv(map[string]string{"POSTGRES_INITDB_ARGS": "--locale-provider=icu --icu-locale=en-US"}),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {
@@ -261,6 +266,7 @@ func TestSearch(t *testing.T) {
 		{name: "other plate only", q: read.Query{Plate: "ZZ99"}, want: []string{"z-other"}},
 		{name: "plate must match exactly", q: read.Query{Plate: "AB12"}, want: []string{}},
 		{name: "no match", q: read.Query{Plate: "NONE1"}, want: []string{}},
+		{name: "ID ties compared byte by byte", q: read.Query{Plate: "CASE1"}, want: []string{"B-upper", "a-lower", "b-lower"}},
 	}
 
 	truncate(t)
@@ -272,6 +278,10 @@ func TestSearch(t *testing.T) {
 		newRead("z-other", "ZZ99", t0.Add(time.Hour)),
 		newRead("c-tie", "AB12C", t0.Add(2*time.Hour)),
 		newRead("b-mid", "AB12C", t0.Add(time.Hour)),
+		// A linguistic collation would sort these a, B, b; bytes give B, a, b.
+		newRead("b-lower", "CASE1", t0),
+		newRead("a-lower", "CASE1", t0),
+		newRead("B-upper", "CASE1", t0),
 	)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -295,6 +305,7 @@ func TestSearch(t *testing.T) {
 }
 
 func TestMigrations(t *testing.T) {
+	truncate(t)
 	ctx := context.Background()
 
 	var indexDef string
@@ -384,6 +395,7 @@ func TestConcurrentSaveAndSearch(t *testing.T) {
 }
 
 func TestOpenErrorHidesPassword(t *testing.T) {
+	truncate(t)
 	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatalf("parse dsn: %v", err)

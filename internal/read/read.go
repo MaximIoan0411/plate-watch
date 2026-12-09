@@ -18,9 +18,9 @@ const (
 	// MaxFutureSkew is how far a read's timestamp may be ahead of the current
 	// time, to tolerate camera clocks that run slightly fast.
 	MaxFutureSkew = 5 * time.Minute
-	// TimestampPrecision is the resolution of a stored read's timestamp. It is
-	// the finest one PostgreSQL's timestamptz keeps, so every store returns
-	// exactly the timestamp it was given.
+	// TimestampPrecision is the resolution of a stored read's timestamp:
+	// Normalize truncates to it, and every Store adapter must keep at least
+	// this resolution so it returns exactly the timestamp it was given.
 	TimestampPrecision = time.Microsecond
 )
 

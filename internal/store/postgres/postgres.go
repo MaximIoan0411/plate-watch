@@ -110,7 +110,8 @@ func (s *Store) Save(ctx context.Context, r read.Read) error {
 }
 
 // Get returns the read with the given ID, with its timestamp in UTC. It
-// returns an error matching read.ErrNotFound if there is none.
+// returns an error matching read.ErrNotFound if there is none, and one
+// matching ctx.Err() if ctx is done.
 func (s *Store) Get(ctx context.Context, id string) (read.Read, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT id, plate, ts, camera_id, lat, lon, confidence FROM reads WHERE id = $1`, id)
@@ -126,8 +127,9 @@ func (s *Store) Get(ctx context.Context, id string) (read.Read, error) {
 
 // Search returns the reads whose plate equals q.Plate exactly and whose
 // timestamp falls in [q.From, q.To), a zero bound leaving that end open,
-// sorted by timestamp and then by ID, timestamps in UTC. It returns an empty,
-// non-nil slice when nothing matches.
+// sorted by timestamp and then by ID compared byte by byte, timestamps in
+// UTC. It returns an empty, non-nil slice when nothing matches, and an error
+// matching ctx.Err() if ctx is done.
 func (s *Store) Search(ctx context.Context, q read.Query) ([]read.Read, error) {
 	var sb strings.Builder
 	sb.WriteString(`SELECT id, plate, ts, camera_id, lat, lon, confidence FROM reads WHERE plate = $1`)
@@ -144,7 +146,9 @@ func (s *Store) Search(ctx context.Context, q read.Query) ([]read.Read, error) {
 		args = append(args, ceilPrecision(q.To))
 		sb.WriteString(` AND ts < $` + strconv.Itoa(len(args)))
 	}
-	sb.WriteString(` ORDER BY ts, id`)
+	// COLLATE "C" compares IDs byte by byte, like the memory store, whatever
+	// the database's default collation.
+	sb.WriteString(` ORDER BY ts, id COLLATE "C"`)
 
 	rows, err := s.db.QueryContext(ctx, sb.String(), args...)
 	if err != nil {

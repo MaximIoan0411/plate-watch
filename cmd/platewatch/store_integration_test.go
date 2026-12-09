@@ -51,10 +51,25 @@ func runTests(m *testing.M) int {
 		log.Printf("connection string: %v", err)
 		return 1
 	}
+	// Migrate up front so every test can truncate the table before openStore.
+	if err := migrate(ctx); err != nil {
+		log.Print(err)
+		return 1
+	}
 	return m.Run()
 }
 
+func migrate(ctx context.Context) error {
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }() // best effort; nothing is pending on it
+	return postgres.Migrate(ctx, db)
+}
+
 func TestOpenStoreWithDatabaseURLUsesPostgres(t *testing.T) {
+	truncate(t)
 	ctx := context.Background()
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
@@ -72,7 +87,6 @@ func TestOpenStoreWithDatabaseURLUsesPostgres(t *testing.T) {
 		t.Fatalf("openStore returned %T, want *postgres.Store", s)
 	}
 
-	truncate(t)
 	r := read.Read{ID: "main-1", Plate: "AB12C", Timestamp: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC), CameraID: "cam-1", Lat: 1, Lon: 2, Confidence: 0.5}
 	if err := s.Save(ctx, r); err != nil {
 		t.Fatalf("Save = %v", err)
@@ -91,6 +105,7 @@ func TestOpenStoreWithDatabaseURLUsesPostgres(t *testing.T) {
 }
 
 func TestOpenStoreUnreachableDatabase(t *testing.T) {
+	truncate(t)
 	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatalf("parse dsn: %v", err)
@@ -113,8 +128,7 @@ func TestOpenStoreUnreachableDatabase(t *testing.T) {
 	}
 }
 
-// truncate empties the reads table. It runs after openStore, which creates
-// the table through the migrations.
+// truncate empties the reads table, which TestMain created by migrating.
 func truncate(t *testing.T) {
 	t.Helper()
 	db, err := sql.Open("pgx", dsn)
