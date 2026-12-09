@@ -1,7 +1,8 @@
 name: Weekly vulnerability check
 
 # New vulnerabilities are published even when no one pushes; this catches
-# them between pushes. A failed run emails the repository owner.
+# them between pushes. When a scheduled run fails, GitHub notifies the user
+# who last changed the cron schedule below.
 on:
   schedule:
     # Mondays at 06:00 UTC.
