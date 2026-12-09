@@ -1,0 +1,96 @@
+package httpapi
+
+import (
+	"errors"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"time"
+
+	"github.com/MaximIoan0411/plate-watch/internal/read"
+)
+
+// isSearchParam reports whether name is one of the query parameters GET /reads accepts.
+func isSearchParam(name string) bool {
+	return name == "plate" || name == "from" || name == "to"
+}
+
+func (h *readHandlers) search(w http.ResponseWriter, r *http.Request) {
+	q, problems := parseSearchQuery(r.URL.Query())
+	if len(problems) > 0 {
+		// The parameters that did parse still get the domain's checks, so one
+		// 400 lists every problem.
+		if err := q.Validate(); err != nil {
+			var ve *read.ValidationError
+			if errors.As(err, &ve) {
+				problems = mergeProblems(problems, ve.Problems)
+			}
+		}
+		writeError(w, http.StatusBadRequest, "invalid query", problems)
+		return
+	}
+
+	found, err := h.reads.Search(r.Context(), q)
+	if err != nil {
+		var ve *read.ValidationError
+		if errors.As(err, &ve) {
+			writeError(w, http.StatusBadRequest, "invalid query", ve.Problems)
+			return
+		}
+		h.internalError(w, r, "search reads", err)
+		return
+	}
+
+	out := make([]readResponse, 0, len(found))
+	for _, rd := range found {
+		out = append(out, toResponse(rd))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// parseSearchQuery turns the query parameters into a read.Query and returns
+// the problems found while doing so: unknown or repeated parameters and
+// bounds that are not RFC3339. A bound that is absent stays zero (open); a
+// bound that is present but empty is a problem. The plate's own rules are
+// left to read.Query.Validate.
+func parseSearchQuery(values url.Values) (read.Query, []string) {
+	var q read.Query
+	var problems []string
+
+	// Sorted so the problems come out in the same order on every request.
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		if !isSearchParam(name) {
+			problems = append(problems, name+": unknown parameter")
+		}
+	}
+
+	single := func(name string) (string, bool) {
+		vals, ok := values[name]
+		if !ok {
+			return "", false
+		}
+		if len(vals) > 1 {
+			problems = append(problems, name+": must be given once")
+			return "", false
+		}
+		return vals[0], true
+	}
+	bound := func(name string) time.Time {
+		v, ok := single(name)
+		if !ok {
+			return time.Time{}
+		}
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			problems = append(problems, name+": must be an RFC3339 date-time")
+			return time.Time{}
+		}
+		return t
+	}
+
+	q.Plate, _ = single("plate")
+	q.From = bound("from")
+	q.To = bound("to")
+	return q, problems
+}

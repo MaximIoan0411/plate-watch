@@ -187,6 +187,10 @@ func (f *failingService) Get(context.Context, string) (read.Read, error) {
 	return read.Read{}, f.err
 }
 
+func (f *failingService) Search(context.Context, read.Query) ([]read.Read, error) {
+	return nil, f.err
+}
+
 func (f *failingService) gets() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
