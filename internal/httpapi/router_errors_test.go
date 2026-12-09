@@ -83,27 +83,49 @@ func TestRouteResponsesUnchanged(t *testing.T) {
 			t.Errorf("GET /reads?plate=AB12C = %d %q, want 200 []", resp.StatusCode, body)
 		}
 	})
-	t.Run("mux redirect to a cleaned path passes through", func(t *testing.T) {
-		client := srv.Client()
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"//healthz", nil)
-		if err != nil {
-			t.Fatalf("new request: %v", err)
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatalf("GET //healthz: %v", err)
-		}
-		defer func() {
-			if err := resp.Body.Close(); err != nil {
-				t.Errorf("close body: %v", err)
+}
+
+// TestCleanPathRedirectsPassThrough checks that mux's redirects to a cleaned
+// path reach the client unchanged, whether or not the cleaned path has a
+// route for the method: the JSON 404 and 405 come only after following them.
+func TestCleanPathRedirectsPassThrough(t *testing.T) {
+	tests := []struct {
+		name         string
+		method       string
+		path         string
+		wantLocation string
+	}{
+		{name: "matching method", method: http.MethodGet, path: "//healthz", wantLocation: "/healthz"},
+		{name: "dot segments", method: http.MethodGet, path: "/reads/../healthz", wantLocation: "/healthz"},
+		{name: "wrong method on a known path", method: http.MethodDelete, path: "//reads/x", wantLocation: "/reads/x"},
+		{name: "wrong method with dot segments", method: http.MethodPut, path: "/x/../healthz", wantLocation: "/healthz"},
+		{name: "unknown path", method: http.MethodGet, path: "//nope", wantLocation: "/nope"},
+	}
+	srv, _ := newServer(t, newRealService())
+	// A copy, so the shared client keeps following redirects for other tests.
+	client := *srv.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(context.Background(), tt.method, srv.URL+tt.path, nil)
+			if err != nil {
+				t.Fatalf("new request: %v", err)
 			}
-		}()
-		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
-			t.Fatalf("read body: %v", err)
-		}
-		if resp.StatusCode != http.StatusTemporaryRedirect || resp.Header.Get("Location") != "/healthz" {
-			t.Errorf("GET //healthz = %d Location %q, want 307 to /healthz", resp.StatusCode, resp.Header.Get("Location"))
-		}
-	})
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatalf("%s %s: %v", tt.method, tt.path, err)
+			}
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					t.Errorf("close body: %v", err)
+				}
+			}()
+			if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+				t.Fatalf("read body: %v", err)
+			}
+			if resp.StatusCode != http.StatusTemporaryRedirect || resp.Header.Get("Location") != tt.wantLocation {
+				t.Errorf("%s %s = %d Location %q, want 307 to %q", tt.method, tt.path, resp.StatusCode, resp.Header.Get("Location"), tt.wantLocation)
+			}
+		})
+	}
 }

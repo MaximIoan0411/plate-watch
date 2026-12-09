@@ -38,9 +38,10 @@ type ReadService interface {
 //	GET  /reads?plate=P[&from=T][&to=T]
 //	                  200 with the plate's reads in [from, to), oldest first; 400, 500
 //
-// Every error response uses the shared JSON format, including 404 for an
-// unknown path ({"error":"not found"}) and 405 for a wrong method on a known
-// path ({"error":"method not allowed"}, with the Allow header).
+// Every error response uses the shared JSON format, including 404 "not found"
+// for an unknown path and 405 "method not allowed" (with the Allow header) for
+// a wrong method on a known path. Redirects to a cleaned path, such as
+// //healthz to /healthz, are sent as http.ServeMux makes them.
 //
 // Unexpected errors are logged to logger, with the read ID when one is known
 // and never with the plate.
@@ -74,9 +75,9 @@ func handleHealthz(w http.ResponseWriter, _ *http.Request) {
 
 // jsonMuxErrors serves mux, but answers in the shared JSON format when mux
 // itself would answer 404 (no route for the path) or 405 (a route for the
-// path, not for the method; its Allow header is kept). Requests that match a
-// route, including mux's redirects to a cleaned path, go to mux untouched, so
-// a handler's own 404 keeps its message.
+// path, not for the method; its Allow header is kept). Everything else goes to
+// mux untouched: requests that match a route, so a handler's own 404 keeps its
+// message, and mux's redirects to a cleaned path.
 func jsonMuxErrors(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fallback, pattern := mux.Handler(r)
@@ -85,17 +86,21 @@ func jsonMuxErrors(mux *http.ServeMux) http.Handler {
 			return
 		}
 
-		// An empty pattern means mux's own 404 or 405 handler. Running it on a
-		// recorder tells which one, and gives the Allow header of a 405.
+		// An empty pattern means mux's own 404 or 405, or a redirect to a
+		// cleaned path that has no route for the method. Running the handler
+		// on a recorder tells which, and gives the Allow header of a 405.
 		rec := &statusRecorder{header: make(http.Header), status: http.StatusOK}
 		fallback.ServeHTTP(rec, r)
 
-		if rec.status == http.StatusMethodNotAllowed {
-			w.Header()["Allow"] = rec.header.Values("Allow")
+		switch rec.status {
+		case http.StatusNotFound:
+			writeError(w, http.StatusNotFound, "not found", nil)
+		case http.StatusMethodNotAllowed:
+			w.Header().Set("Allow", rec.header.Get("Allow"))
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed", nil)
-			return
+		default:
+			mux.ServeHTTP(w, r)
 		}
-		writeError(w, http.StatusNotFound, "not found", nil)
 	})
 }
 
