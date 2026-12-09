@@ -22,8 +22,18 @@ type Service struct {
 // New returns a Service that persists reads in store, takes the current time
 // from now (used to reject timestamps too far in the future), and gives each
 // recorded read an ID from newID. In production pass time.Now and NewID.
-// None of the arguments may be nil.
+//
+// New panics if any argument is nil: that is a wiring bug, and failing at
+// startup is better than a nil-pointer panic on the first request.
 func New(store read.Store, now func() time.Time, newID func() string) *Service {
+	switch {
+	case store == nil:
+		panic("service: New called with a nil store")
+	case now == nil:
+		panic("service: New called with a nil clock")
+	case newID == nil:
+		panic("service: New called with a nil ID generator")
+	}
 	return &Service{store: store, now: now, newID: newID}
 }
 
