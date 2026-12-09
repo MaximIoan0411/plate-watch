@@ -16,6 +16,8 @@ import (
 
 	"github.com/MaximIoan0411/plate-watch/internal/config"
 	"github.com/MaximIoan0411/plate-watch/internal/httpapi"
+	"github.com/MaximIoan0411/plate-watch/internal/service"
+	"github.com/MaximIoan0411/plate-watch/internal/store/memory"
 )
 
 const (
@@ -46,9 +48,11 @@ func run(logger *slog.Logger, cfg config.Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	svc := service.New(memory.New(), time.Now, service.NewID)
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(),
+		Handler:           httpapi.NewRouter(svc, logger),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

@@ -209,3 +209,49 @@ func TestRecordWrapsStoreError(t *testing.T) {
 		t.Errorf("Record returned %+v, want zero Read", got)
 	}
 }
+
+func TestValidate(t *testing.T) {
+	tests := []struct {
+		name   string
+		modify func(r *read.Read)
+		want   []string
+	}{
+		{name: "valid read", modify: func(*read.Read) {}},
+		{name: "messy plate is normalized first", modify: func(r *read.Read) { r.Plate = " ab-12 c " }},
+		{name: "valid for the injected clock, not the real one", modify: func(r *read.Read) { r.Timestamp = fixedNow.Add(5 * time.Minute) }},
+		{name: "5 minutes and 1ns ahead of the injected clock", modify: func(r *read.Read) { r.Timestamp = fixedNow.Add(5*time.Minute + time.Nanosecond) },
+			want: []string{"timestamp: must be at most 5 minutes in the future"}},
+		{name: "zero values of missing fields", modify: func(r *read.Read) { *r = read.Read{} },
+			want: []string{"plate: is required", "timestamp: is required", "camera_id: is required"}},
+		{name: "several problems", modify: func(r *read.Read) { r.Plate = "_"; r.Lat = 91 },
+			want: []string{"plate: must be 2-10 characters", "plate: must contain only A-Z and 0-9", "lat: must be between -90 and 90"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, store, idCalls := newTestService(t)
+			r := validRead()
+			tt.modify(&r)
+
+			err := svc.Validate(r)
+			if tt.want == nil {
+				if err != nil {
+					t.Fatalf("Validate = %v, want nil", err)
+				}
+			} else {
+				if !errors.Is(err, read.ErrInvalidRead) {
+					t.Fatalf("errors.Is(err, ErrInvalidRead) = false for %v", err)
+				}
+				var ve *read.ValidationError
+				if !errors.As(err, &ve) {
+					t.Fatalf("errors.As(err, *ValidationError) = false for %v", err)
+				}
+				if !slices.Equal(ve.Problems, tt.want) {
+					t.Errorf("problems = %q, want %q", ve.Problems, tt.want)
+				}
+			}
+			if store.saveCalls != 0 || *idCalls != 0 {
+				t.Errorf("saveCalls = %d, idCalls = %d, want 0 and 0: Validate must not save or generate IDs", store.saveCalls, *idCalls)
+			}
+		})
+	}
+}
