@@ -36,7 +36,8 @@ type ReadService interface {
 // 404 and wrong methods on known paths get 405 from http.ServeMux, in its own
 // plain-text format (see issue #15).
 //
-// Unexpected errors are logged to logger with the read ID, never the plate.
+// Unexpected errors are logged to logger, with the read ID when one is known
+// and never with the plate.
 // NewRouter panics if reads or logger is nil.
 func NewRouter(reads ReadService, logger *slog.Logger) http.Handler {
 	if reads == nil {

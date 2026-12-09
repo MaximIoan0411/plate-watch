@@ -258,8 +258,9 @@ func decodeError(err error) *requestError {
 		}
 		return badRequest("invalid read", typeErr.Field+": "+expectedType(typeErr.Type))
 	}
-	// encoding/json has no exported error type for unknown fields; this
-	// message format is part of its documented DisallowUnknownFields behavior.
+	// encoding/json has no exported error type for unknown fields, so this
+	// matches its message text, which is not part of its API;
+	// TestCreateReadBadBody fails if a Go release changes it.
 	if name, ok := strings.CutPrefix(err.Error(), `json: unknown field "`); ok {
 		return badRequest("invalid read", strings.TrimSuffix(name, `"`)+": unknown field")
 	}
