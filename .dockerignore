@@ -1,0 +1,8 @@
+# Allowlist: send only what the build needs, so .env, REQUIREMENTS.local.md,
+# .git and anything added later never reach the build context.
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!migrations/

@@ -1,0 +1,38 @@
+# Plate Watch with PostgreSQL. Start with: cp .env.example .env && docker compose up --build
+# Credentials come from .env (gitignored); see .env.example.
+name: platewatch
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-platewatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (cp .env.example .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-platewatch}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No published port: only the app talks to the database.
+    healthcheck:
+      # Over TCP on purpose: during first-time init the image runs a temporary
+      # server on the Unix socket only, which must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-platewatch}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (cp .env.example .env)}@db:5432/${POSTGRES_DB:-platewatch}?sslmode=disable
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
